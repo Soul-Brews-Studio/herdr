@@ -6,6 +6,19 @@ impl ClientShellState {
         binding: crate::input::KeybindMatch,
         outcome: &mut ClientShellInput,
     ) {
+        if let crate::input::KeybindMatch::Action(action) = &binding {
+            let step = matches!(
+                action,
+                crate::input::KeybindAction::NextWorkspace
+                    | crate::input::KeybindAction::PreviousWorkspace
+            );
+            let focused = self
+                .snapshot
+                .as_deref()
+                .and_then(|snapshot| snapshot.focused_pane_id.clone());
+            self.pane_history
+                .note_action(step, focused.as_deref(), std::time::Instant::now());
+        }
         match binding {
             crate::input::KeybindMatch::Action(crate::input::KeybindAction::Detach) => {
                 outcome.detach = true;
@@ -1116,6 +1129,16 @@ impl ClientShellState {
                 Some(Method::PaneFocus(PaneTarget {
                     pane_id: pane_id.clone(),
                 }))
+            }
+            KeybindAction::PaneBack | KeybindAction::PaneForward => {
+                let alive: Vec<String> = snapshot.panes.iter().map(|pane| pane.pane_id.clone()).collect();
+                let is_alive = |id: &str| alive.iter().any(|pane| pane == id);
+                let pane_id = if matches!(action, KeybindAction::PaneBack) {
+                    self.pane_history.back(is_alive)
+                } else {
+                    self.pane_history.forward(is_alive)
+                }?;
+                Some(Method::PaneFocus(PaneTarget { pane_id }))
             }
             KeybindAction::Zoom => Some(Method::PaneZoom(PaneZoomParams {
                 pane_id: focused_pane,
