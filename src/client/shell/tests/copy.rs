@@ -2308,3 +2308,79 @@ fn copy_mode_repeat_during_projection_gap_stays_active() {
         );
     }
 }
+
+#[test]
+fn navigator_simple_lists_names_until_search_or_filter() {
+    let mut projected = snapshot();
+    let mut linked = projected.workspaces[0].clone();
+    linked.workspace_id = "ws_2".into();
+    linked.label = "client-shell-wt".into();
+    linked.focused = false;
+    linked.worktree = Some(ClientShellWorktree {
+        key: "/repo".into(),
+        label: "wt".into(),
+        is_linked_worktree: true,
+    });
+    projected.workspaces.push(linked);
+    projected.agents = vec![ClientShellAgent {
+        pane_id: "pane_1".into(),
+        workspace_id: "ws_1".into(),
+        tab_id: "tab_1".into(),
+        name: Some("writer".into()),
+        display_agent: None,
+        agent: Some("claude".into()),
+        title: None,
+        terminal_title: None,
+        terminal_title_stripped: None,
+        agent_status: AgentStatus::Working,
+        state_change_seq: 1,
+        state_labels: Vec::new(),
+        tokens: Vec::new(),
+        focused: true,
+    }];
+    let mut config = Config::default();
+    config.ui.navigator_simple = true;
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
+    state.set_snapshot(Box::new(projected));
+    state.set_pane_surface(surface());
+    state.open_navigator_overlay();
+    let Some(ClientShellOverlay::Navigator(navigator)) = state.overlay.as_mut() else {
+        panic!("navigator");
+    };
+    assert!(navigator.simple);
+
+    // Simple: workspace names only, no linked worktree, no panes; the one you are in is selected.
+    let rows =
+        render::client_navigator_rows(&state.endpoints, &state.active_endpoint_id, navigator);
+    let labels = rows
+        .iter()
+        .map(|row| row.label.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(labels, ["client-shell"]);
+    assert!(rows[0].current);
+    assert_eq!(
+        super::super::aggregate_navigation::selected_navigator_target(&rows, navigator),
+        Some(ClientNavigatorTarget::Workspace {
+            endpoint_id: state.active_endpoint_id.clone(),
+            workspace_id: "ws_1".into(),
+        })
+    );
+
+    // "/" shows the full tree: the worktree and the pane come back.
+    navigator.search_focused = true;
+    let rows =
+        render::client_navigator_rows(&state.endpoints, &state.active_endpoint_id, navigator);
+    assert!(rows.iter().any(|row| row.label == "client-shell-wt"));
+    assert!(rows
+        .iter()
+        .any(|row| matches!(row.target, ClientNavigatorTarget::Pane { .. })));
+
+    // A status filter shows the full tree too.
+    navigator.search_focused = false;
+    navigator.filter = Some(ClientNavigatorFilter::Working);
+    let rows =
+        render::client_navigator_rows(&state.endpoints, &state.active_endpoint_id, navigator);
+    assert!(rows
+        .iter()
+        .any(|row| matches!(row.target, ClientNavigatorTarget::Pane { .. })));
+}

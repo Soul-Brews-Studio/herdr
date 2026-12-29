@@ -82,6 +82,7 @@ fn modal_paste_target_requires_a_focused_editable_client_field() {
         search_focused: false,
         selected: None,
         scroll: 0,
+        simple: false,
         filter: None,
     }));
     assert!(!state.modal_paste_target_active());

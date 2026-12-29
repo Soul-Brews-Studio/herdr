@@ -297,6 +297,7 @@ pub(super) fn navigator_rows(
         words.iter().all(|word| value.contains(word))
     };
     let filtering = navigator.filter.is_some() || !query.is_empty();
+    let simple = navigator_simple_view(navigator);
     let federated = endpoints.len() > 1;
     let depth_offset = u8::from(federated);
     let mut rows = Vec::new();
@@ -329,6 +330,14 @@ pub(super) fn navigator_rows(
                     .push(pane);
             }
             for workspace in &snapshot.workspaces {
+                if simple
+                    && workspace
+                        .worktree
+                        .as_ref()
+                        .is_some_and(|worktree| worktree.is_linked_worktree)
+                {
+                    continue;
+                }
                 let workspace_matches = endpoint_query_matches
                     || text(&workspace.label)
                     || workspace.branch.as_deref().is_some_and(text);
@@ -430,15 +439,19 @@ pub(super) fn navigator_rows(
                         meta: workspace.branch.clone().unwrap_or_default(),
                         detail: workspace.new_workspace_cwd.clone(),
                         agent: None,
-                        status: None,
+                        status: simple.then_some(workspace.agent_status),
                         stale,
-                        current: false,
+                        current: simple
+                            && endpoint.endpoint_id == *active_endpoint_id
+                            && workspace.focused,
                         target: ClientNavigatorTarget::Workspace {
                             endpoint_id: endpoint.endpoint_id.clone(),
                             workspace_id: workspace.workspace_id.clone(),
                         },
                     });
-                    endpoint_rows.extend(children);
+                    if !simple {
+                        endpoint_rows.extend(children);
+                    }
                 }
             }
         }
@@ -464,6 +477,16 @@ pub(super) fn navigator_rows(
     rows
 }
 
+/// `ui.navigator_simple` with no search and no status filter: machines and workspace names only, no
+/// linked worktrees and no pane rows. "/" (search) or a status filter shows the full tree (Nat
+/// 2026-12-29: "cmd k show simple that have name no wt and when / show full with filter").
+pub(super) fn navigator_simple_view(navigator: &ClientNavigatorOverlay) -> bool {
+    navigator.simple
+        && !navigator.search_focused
+        && navigator.filter.is_none()
+        && navigator.query.trim().is_empty()
+}
+
 pub(super) fn navigator_selected_index(
     rows: &[ClientNavigatorRow],
     navigator: &ClientNavigatorOverlay,
@@ -473,6 +496,17 @@ pub(super) fn navigator_selected_index(
         None => rows
             .iter()
             .position(|row| matches!(row.target, ClientNavigatorTarget::Pane { .. }))
+            // the simple view has no pane rows: start on the workspace you are in, else the first one
+            .or_else(|| rows.iter().position(|row| row.current))
+            .or_else(|| {
+                navigator_simple_view(navigator)
+                    .then(|| {
+                        rows.iter().position(|row| {
+                            matches!(row.target, ClientNavigatorTarget::Workspace { .. })
+                        })
+                    })
+                    .flatten()
+            })
             .or_else(|| (!rows.is_empty()).then_some(0)),
     }
 }

@@ -974,6 +974,9 @@ pub struct UiConfig {
     /// On attach, unfold saved machines whose session matches this window's session and fold
     /// the other remote machines. Default: false.
     pub fold_machines_by_session: bool,
+    /// Open the goto navigator simple: machines and workspace names only, no linked worktrees
+    /// and no panes; "/" or a status filter shows the full tree. Default: false.
+    pub navigator_simple: bool,
     /// Collapsed sidebar presentation. Default: compact.
     pub sidebar_collapsed_mode: SidebarCollapsedModeConfig,
     /// Terminal width at or below which Herdr uses the mobile single-column layout. Default: 64.
@@ -1237,6 +1240,7 @@ impl Default for UiConfig {
             sidebar_max_width: 36,
             sidebar_start_collapsed: false,
             fold_machines_by_session: false,
+            navigator_simple: false,
             sidebar_collapsed_mode: SidebarCollapsedModeConfig::Compact,
             mobile_width_threshold: DEFAULT_MOBILE_WIDTH_THRESHOLD,
             mouse_capture: true,
@@ -1739,6 +1743,13 @@ sidebar_start_collapsed = true
 "#;
         let config: Config = toml::from_str(toml).unwrap();
         assert!(config.ui.sidebar_start_collapsed);
+    }
+
+    #[test]
+    fn navigator_simple_defaults_off_and_parses_on() {
+        assert!(!Config::default().ui.navigator_simple);
+        let config: Config = toml::from_str("[ui]\nnavigator_simple = true\n").unwrap();
+        assert!(config.ui.navigator_simple);
     }
 
     #[test]
