@@ -29,6 +29,7 @@ pub(super) enum ClientLoopEvent {
     MachineFolds(Vec<String>),
     /// Folded space groups read back from this client's preferences file.
     GroupFolds(shell::preferences::SavedGroupFolds),
+    HostPower(crate::platform::HostPowerEvent),
     ActivateEndpoint {
         endpoint_id: endpoint::ClientEndpointId,
         target: Option<shell::ClientEndpointFocusTarget>,
