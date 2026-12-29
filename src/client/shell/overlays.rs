@@ -752,14 +752,27 @@ fn render_navigator_overlay(
         .iter()
         .filter(|row| matches!(row.target, ClientNavigatorTarget::Pane { .. }))
         .count();
-    let count = format!(
-        "{terminal_count} {}",
-        if terminal_count == 1 {
-            "terminal"
-        } else {
-            "terminals"
-        }
-    );
+    let simple = super::aggregate_navigation::navigator_simple_view(n);
+    let space_count = rows
+        .iter()
+        .filter(|row| matches!(row.target, ClientNavigatorTarget::Workspace { .. }))
+        .count();
+    // the simple view has no pane rows: count the spaces instead of "0 terminals"
+    let count = if simple {
+        format!(
+            "{space_count} {}",
+            if space_count == 1 { "space" } else { "spaces" }
+        )
+    } else {
+        format!(
+            "{terminal_count} {}",
+            if terminal_count == 1 {
+                "terminal"
+            } else {
+                "terminals"
+            }
+        )
+    };
     put_text(
         b,
         i.x,
@@ -937,7 +950,7 @@ fn render_navigator_overlay(
             } else {
                 st.fg(p.overlay0)
             };
-            if columns > 0 {
+            if is_pane && columns > 0 {
                 put_text(
                     b,
                     rect.right() - columns + 1,
@@ -947,7 +960,7 @@ fn render_navigator_overlay(
                     meta_style,
                 );
             }
-            if columns == 24 {
+            if is_pane && columns == 24 {
                 put_text(
                     b,
                     rect.right() - 11,
@@ -1028,6 +1041,8 @@ fn render_navigator_overlay(
         i.width,
         if n.search_focused {
             " search type · move ↑↓/ctrl+n/p · open enter · back esc"
+        } else if simple {
+            " ↑↓/j/k rows · ←→ workspace · / full list + search · a/b/w/i/d filter · enter open · esc close"
         } else {
             " ↑↓/j/k rows · ←→ workspace · / search · a/b/w/i/d filter · enter open · esc close"
         },

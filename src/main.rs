@@ -255,6 +255,10 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # other remote machines. Local stays open. Manual folds last until the next attach.
 # fold_machines_by_session = false
 
+# Open the goto navigator (prefix+g) simple: machines and workspace names only, no linked
+# worktrees, no panes. "/" or a status filter (a/b/w/i/d) shows the full tree.
+# navigator_simple = false
+
 # Collapsed sidebar presentation: "compact" keeps the narrow status rail, "hidden" uses zero width.
 # sidebar_collapsed_mode = "compact"
 

@@ -196,6 +196,7 @@ impl ClientShellState {
             search_focused: false,
             selected: None,
             scroll: 0,
+            simple: self.config.navigator_simple,
             filter: None,
         };
         let rows =

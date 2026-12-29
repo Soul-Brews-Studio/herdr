@@ -273,6 +273,7 @@ fn every_dialog_and_menu_occludes_its_panel_not_the_whole_screen() {
             search_focused: false,
             selected: None,
             scroll: 0,
+            simple: false,
             filter: None,
         }),
         ClientShellOverlay::WorktreeCreate(ClientWorktreeCreateOverlay {
