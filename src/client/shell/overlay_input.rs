@@ -197,9 +197,11 @@ impl ClientShellState {
     }
 
     pub(super) fn open_navigator_overlay(&mut self) {
+        // Open ready to type (Nat 2026-12-31: "เปิด Command K มา มัน active ที่ช่องให้พิมพ์เลย"):
+        // no "/" first. Up/Down/Enter still work while typing; Esc leaves the box, Esc again closes.
         let mut navigator = ClientNavigatorOverlay {
             query: TextEditor::default(),
-            search_focused: false,
+            search_focused: true,
             selected: None,
             scroll: 0,
             simple: self.config.navigator_simple,
@@ -660,6 +662,28 @@ impl ClientShellState {
                 return;
             }
             if search_focused {
+                // The box opens focused, so with nothing typed yet the old unfocused keys still act:
+                // Left/Right jump between spaces, "/" shows the full tree.
+                let empty = matches!(
+                    &self.overlay,
+                    Some(ClientShellOverlay::Navigator(n)) if n.query.trim().is_empty()
+                );
+                if empty && modifiers.is_empty() {
+                    if matches!(code, KeyCode::Left | KeyCode::Right) {
+                        self.move_navigator_workspace(code == KeyCode::Right);
+                        outcome.repaint = true;
+                        return;
+                    }
+                    if code == KeyCode::Char('/') {
+                        if let Some(ClientShellOverlay::Navigator(navigator)) =
+                            self.overlay.as_mut()
+                        {
+                            navigator.simple = false;
+                        }
+                        outcome.repaint = true;
+                        return;
+                    }
+                }
                 if let Some(ClientShellOverlay::Navigator(navigator)) = self.overlay.as_mut() {
                     if let Some(content_changed) = navigator.query.handle_key(key) {
                         if content_changed {

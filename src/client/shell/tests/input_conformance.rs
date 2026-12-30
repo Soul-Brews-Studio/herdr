@@ -1704,6 +1704,10 @@ async fn goto_search_opens_on_shifted_slash_from_a_report_all_pane() {
     ] {
         let mut herdr = HerdrPath::new(HostProfile::Kitty, pane_mode);
         herdr.state.open_navigator_overlay();
+        // The box opens focused now; these check how "/" focuses it from the unfocused state (after Esc).
+        if let Some(ClientShellOverlay::Navigator(navigator)) = herdr.state.overlay.as_mut() {
+            navigator.search_focused = false;
+        }
         assert_eq!(herdr.feed(press), None, "{}", show(pane_mode));
         assert_eq!(herdr.feed(release), None, "{}", show(pane_mode));
         assert!(
@@ -1737,6 +1741,10 @@ async fn goto_search_opens_only_for_a_typed_slash() {
     ] {
         let mut herdr = HerdrPath::new(HostProfile::Kitty, pane_mode);
         herdr.state.open_navigator_overlay();
+        // The box opens focused now; these check how "/" focuses it from the unfocused state (after Esc).
+        if let Some(ClientShellOverlay::Navigator(navigator)) = herdr.state.overlay.as_mut() {
+            navigator.search_focused = false;
+        }
         let _ = herdr.feed(press);
         let focused = matches!(
             &herdr.state.overlay,

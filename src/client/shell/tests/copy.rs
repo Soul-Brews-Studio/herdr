@@ -1349,6 +1349,10 @@ fn navigator_horizontal_arrows_jump_sections_but_edit_the_search_cursor() {
     state.set_snapshot(Box::new(projected));
     state.set_pane_surface(surface());
     state.open_navigator_overlay();
+    // This test walks the unfocused navigator: the box opens focused now, Esc leaves it.
+    if let Some(ClientShellOverlay::Navigator(navigator)) = state.overlay.as_mut() {
+        navigator.search_focused = false;
+    }
     let press = |state: &mut ClientShellState, code| {
         let outcome = state.handle_raw_events(vec![RawInputEvent::Key(
             crate::input::TerminalKey::new(code, KeyModifiers::empty()),
@@ -2363,8 +2367,9 @@ fn navigator_simple_lists_names_until_search_or_filter() {
         })
     );
 
-    // "/" shows the full tree: the worktree and the pane come back.
-    navigator.search_focused = true;
+    // "/" shows the full tree: the worktree and the pane come back. The box opens focused, so focus
+    // alone keeps the simple list; "/" (or typing) is what opens the tree.
+    navigator.simple = false;
     let rows =
         render::client_navigator_rows(&state.endpoints, &state.active_endpoint_id, navigator);
     assert!(rows.iter().any(|row| row.label == "client-shell-wt"));
@@ -2373,6 +2378,7 @@ fn navigator_simple_lists_names_until_search_or_filter() {
         .any(|row| matches!(row.target, ClientNavigatorTarget::Pane { .. })));
 
     // A status filter shows the full tree too.
+    navigator.simple = true;
     navigator.search_focused = false;
     navigator.filter = Some(ClientNavigatorFilter::Working);
     let rows =
