@@ -481,10 +481,7 @@ pub(super) fn navigator_rows(
 /// linked worktrees and no pane rows. "/" (search) or a status filter shows the full tree (Nat
 /// 2026-12-29: "cmd k show simple that have name no wt and when / show full with filter").
 pub(super) fn navigator_simple_view(navigator: &ClientNavigatorOverlay) -> bool {
-    navigator.simple
-        && !navigator.search_focused
-        && navigator.filter.is_none()
-        && navigator.query.trim().is_empty()
+    navigator.simple && navigator.filter.is_none() && navigator.query.trim().is_empty()
 }
 
 pub(super) fn navigator_selected_index(
