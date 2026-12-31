@@ -1,7 +1,7 @@
 id = "claude"
-version = "2026.10.11.1"
+version = "2026.12.31.1"
 min_engine_version = 2
-updated_at = "2026-10-11T00:00:00Z"
+updated_at = "2026-12-31T00:00:00Z"
 aliases = ["claude-code"]
 
 [[rules]]
@@ -82,15 +82,24 @@ state = "blocked"
 priority = 980
 region = "after_last_horizontal_rule"
 visible_blocker = true
-contains = ["esc to cancel"]
+# In a narrow pane the footer wraps, also between "esc to" and "cancel".
+regex = ['(?i)\besc\s+to\s+cancel\b']
 any = [
   { contains = ["enter to confirm"] },
-  { contains = ["enter to select"], any = [
-    { contains = ["tab/arrow keys to navigate"] },
-    { contains = ["arrow keys to navigate"] },
-    { contains = ["arrows to navigate"] },
-    { contains = ["↑/↓ to navigate"] },
-    { contains = ["↑↓ to navigate"] },
+  # The key that acts depends on where the cursor stands: "enter to select" on an
+  # answer, "space to toggle" on a checkbox, "enter to submit" in the free text.
+  { any = [
+    { contains = ["enter to select"] },
+    { contains = ["enter to submit"] },
+    { contains = ["space to toggle"] },
+  ], all = [
+    { any = [
+      { contains = ["tab/arrow keys to navigate"] },
+      { contains = ["arrow keys to navigate"] },
+      { contains = ["arrows to navigate"] },
+      { contains = ["↑/↓ to navigate"] },
+      { contains = ["↑↓ to navigate"] },
+    ] },
   ] },
 ]
 
@@ -101,10 +110,15 @@ priority = 980
 region = "whole_recent"
 visible_blocker = true
 
-# Bind every control to the same footer, allowing wrapping between words.
+# Bind every control to the same footer, allowing wrapping between words. Both
+# orders are in use: the hint for navigation came first in 2.1.358, last before.
 # After the name divider, accept only a counted task panel with marked rows
 # and optional pending overflow. Free-form activity can be newer output (#4573).
-regex = ['(?i)(?:^|\n)[ \t]*enter\s+to\s+(?:confirm|select\s+·\s+(?:(?:tab/arrow|arrow)\s+keys|arrows|↑/↓|↑↓)\s+to\s+navigate)\s+·\s+esc\s+to\s+cancel[ \t]*\n(?:[ \t]*\n)*[ \t]*─{3,}[^\n]*(?:\n(?:[ \t]*\n)*[ \t]+\d+ tasks? \(\d+ done, (?:\d+ in progress, )?\d+ open\)(?:\n[ \t]+[◻◼✔][ \t]+[^\n]+)+(?:\n[ \t]+…[ \t]+\+\d+[ \t]+pending)?)?(?:\n[ \t]*)*\z']
+any = [
+  { regex = ['(?i)(?:^|\n)[ \t]*(?:\S+(?:\s+keys)?\s+to\s+navigate\s+·\s+)?(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*enter\s+to\s+confirm\s+·\s+(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*esc\s+to\s+cancel[ \t]*\n(?:[ \t]*\n)*[ \t]*─{3,}[^\n]*(?:\n(?:[ \t]*\n)*[ \t]+\d+ tasks? \(\d+ done, (?:\d+ in progress, )?\d+ open\)(?:\n[ \t]+[◻◼✔][ \t]+[^\n]+)+(?:\n[ \t]+…[ \t]+\+\d+[ \t]+pending)?)?(?:\n[ \t]*)*\z'] },
+  { regex = ['(?i)(?:^|\n)[ \t]*\S+(?:\s+keys)?\s+to\s+navigate\s+·\s+(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*(?:enter\s+to\s+(?:select|submit)|space\s+to\s+toggle)\s+·\s+(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*esc\s+to\s+cancel[ \t]*\n(?:[ \t]*\n)*[ \t]*─{3,}[^\n]*(?:\n(?:[ \t]*\n)*[ \t]+\d+ tasks? \(\d+ done, (?:\d+ in progress, )?\d+ open\)(?:\n[ \t]+[◻◼✔][ \t]+[^\n]+)+(?:\n[ \t]+…[ \t]+\+\d+[ \t]+pending)?)?(?:\n[ \t]*)*\z'] },
+  { regex = ['(?i)(?:^|\n)[ \t]*(?:enter\s+to\s+(?:select|submit)|space\s+to\s+toggle)\s+·\s+(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*\S+(?:\s+keys)?\s+to\s+navigate\s+·\s+(?:(?:←/→\s+to\s+switch|ctrl\+g\s[^·]{1,40})\s+·\s+)*esc\s+to\s+cancel[ \t]*\n(?:[ \t]*\n)*[ \t]*─{3,}[^\n]*(?:\n(?:[ \t]*\n)*[ \t]+\d+ tasks? \(\d+ done, (?:\d+ in progress, )?\d+ open\)(?:\n[ \t]+[◻◼✔][ \t]+[^\n]+)+(?:\n[ \t]+…[ \t]+\+\d+[ \t]+pending)?)?(?:\n[ \t]*)*\z'] },
+]
 
 [[rules]]
 id = "dynamic_workflow_prompt"
