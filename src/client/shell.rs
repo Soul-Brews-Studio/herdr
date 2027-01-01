@@ -27,6 +27,7 @@ mod mouse;
 mod notification_policy;
 mod notifications;
 mod overlay_input;
+mod pane_history;
 pub(crate) mod preferences;
 mod render;
 mod scroll;
