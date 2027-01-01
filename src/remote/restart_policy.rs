@@ -61,9 +61,82 @@ pub(super) fn remote_install_running_server_plan(
     RemoteInstallRunningServerPlan::StopRequired(reason)
 }
 
+/// The command that moves a running server into a detached daemon without ending its panes.
+pub(super) fn live_handoff_command(session: &str) -> String {
+    if session == crate::session::DEFAULT_SESSION_NAME {
+        "herdr server live-handoff".to_owned()
+    } else {
+        format!("herdr --session {session} server live-handoff")
+    }
+}
+
+/// Why a running server cannot be saved as a machine, and what to do about it.
+pub(super) fn saved_machine_refusal(
+    reason: RemoteServerRestartReason,
+    target: &str,
+    session: &str,
+) -> String {
+    let (cause, fix) = match reason {
+        RemoteServerRestartReason::EndpointProtocol => (
+            "it predates Herdr's stable endpoint protocol",
+            "update and restart it".to_owned(),
+        ),
+        RemoteServerRestartReason::SurfaceInterest => (
+            "it does not support saved SSH endpoint federation",
+            "update and restart it".to_owned(),
+        ),
+        RemoteServerRestartReason::HealthCheck => (
+            "it does not support saved SSH endpoint health checks",
+            "update and restart it".to_owned(),
+        ),
+        RemoteServerRestartReason::DaemonDetach => (
+            "it does not run as a detached daemon, so it may not survive a lost connection",
+            format!(
+                "run `{}` on {target}, which keeps its panes",
+                live_handoff_command(session)
+            ),
+        ),
+    };
+    format!(
+        "remote server on {target} (session {session}) is not ready for saved machines: {cause}; {fix}, then add the machine again"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refusal_for_an_undetached_server_names_the_cause_and_the_handoff() {
+        let message =
+            saved_machine_refusal(RemoteServerRestartReason::DaemonDetach, "me@host", "work");
+        assert!(message.contains("detached daemon"), "{message}");
+        assert!(
+            message.contains("`herdr --session work server live-handoff` on me@host"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn handoff_command_leaves_out_the_default_session() {
+        assert_eq!(
+            live_handoff_command(crate::session::DEFAULT_SESSION_NAME),
+            "herdr server live-handoff"
+        );
+    }
+
+    #[test]
+    fn refusal_for_an_old_server_does_not_offer_the_handoff() {
+        for reason in [
+            RemoteServerRestartReason::EndpointProtocol,
+            RemoteServerRestartReason::SurfaceInterest,
+            RemoteServerRestartReason::HealthCheck,
+        ] {
+            let message = saved_machine_refusal(reason, "me@host", "work");
+            assert!(!message.contains("live-handoff"), "{message}");
+            assert!(message.contains("update and restart"), "{message}");
+        }
+    }
 
     #[test]
     fn pre_floor_server_requires_update() {

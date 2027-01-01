@@ -250,25 +250,28 @@ impl SavedSshSetup {
                 health_check,
                 detached_server_daemon,
                 ..
-            } if remote_server_restart_reason(
+            } => match remote_server_restart_reason(
                 endpoint_protocol_generation,
                 detached_server_daemon,
                 true,
                 surface_interest,
                 health_check,
-            )
-            .is_none() =>
-            {
-                Ok(prepared.remote_herdr.machine_metadata().or_else(|| {
+            ) {
+                None => Ok(prepared.remote_herdr.machine_metadata().or_else(|| {
                     discover_remote_api_metadata(&ssh, session_name)
                         .inspect_err(
                             |error| tracing::debug!(%error, "could not capture SSH setup metadata"),
                         )
                         .ok()
-                }))
-            }
+                })),
+                Some(reason) => Err(io::Error::other(saved_machine_refusal(
+                    reason,
+                    &ssh.destination(),
+                    session_name,
+                ))),
+            },
             _ => Err(io::Error::other(
-                "remote server is not ready for saved machines",
+                "remote server is not ready for saved machines: it is not running",
             )),
         }
     }
@@ -2532,11 +2535,14 @@ fn confirm_remote_server_stop(
             )));
         }
 
-        eprintln!(
-            "remote herdr server on {target} is still running v{}; it will use {} after it restarts.",
-            version_label(version),
-            current_version()
-        );
+        // Only DaemonDetach gets here. With equal versions a version notice would mislead.
+        if version != Some(current_version().as_str()) {
+            eprintln!(
+                "remote herdr server on {target} is still running v{}; it will use {} after it restarts.",
+                version_label(version),
+                current_version()
+            );
+        }
         return Ok(false);
     }
 
