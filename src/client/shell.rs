@@ -81,6 +81,33 @@ fn target_event_message(target: ClientInputTarget, event: ClientPaneInputEvent) 
     }
 }
 
+/// True when a pane or popup gets text a person typed, which it normally shows at once. Keys
+/// Herdr handles itself, shortcuts and the mouse do not count: nothing may come back for them.
+pub(super) fn sends_typed_text(requests: &[ClientMessage]) -> bool {
+    use crate::protocol::{ClientKeyCode, ClientKeyKind};
+    requests.iter().any(|request| {
+        let (ClientMessage::ClientShellPaneInput { events, .. }
+        | ClientMessage::ClientShellPopupInput { events, .. }) = request
+        else {
+            return false;
+        };
+        events.iter().any(|event| match event {
+            ClientPaneInputEvent::Key {
+                code: ClientKeyCode::Char(_),
+                modifiers,
+                kind,
+                ..
+            } => {
+                *kind != ClientKeyKind::Release
+                    && (*modifiers == 0
+                        || *modifiers == crossterm::event::KeyModifiers::SHIFT.bits())
+            }
+            ClientPaneInputEvent::TextCommit(_) | ClientPaneInputEvent::Paste(_) => true,
+            _ => false,
+        })
+    })
+}
+
 fn push_target_event(
     target: ClientInputTarget,
     event: ClientPaneInputEvent,
@@ -275,3 +302,60 @@ fn blit_pane_surface(target: &mut FrameData, source: &FrameData, area: Rect) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod typed_text_tests {
+    use super::*;
+    use crate::protocol::{ClientKeyCode, ClientKeyKind};
+
+    fn key(code: ClientKeyCode, modifiers: u8, kind: ClientKeyKind) -> ClientPaneInputEvent {
+        ClientPaneInputEvent::Key {
+            code,
+            modifiers,
+            kind,
+            repeat_count: 1,
+            shifted_codepoint: None,
+            generated_text: None,
+            tracks_release: false,
+            physical_key_id: None,
+            windows_record: None,
+        }
+    }
+
+    #[test]
+    fn only_text_that_goes_to_a_pane_starts_the_clock() {
+        let to_pane = |event| {
+            vec![target_event_message(
+                ClientInputTarget::Pane("p".into()),
+                event,
+            )]
+        };
+        let press = ClientKeyKind::Press;
+        assert!(sends_typed_text(&to_pane(key(
+            ClientKeyCode::Char('ก'),
+            0,
+            press
+        ))));
+        assert!(sends_typed_text(&to_pane(ClientPaneInputEvent::Paste(
+            "x".into()
+        ))));
+        let control = crossterm::event::KeyModifiers::CONTROL.bits();
+        assert!(!sends_typed_text(&to_pane(key(
+            ClientKeyCode::Char('c'),
+            control,
+            press
+        ))));
+        assert!(!sends_typed_text(&to_pane(key(
+            ClientKeyCode::Esc,
+            0,
+            press
+        ))));
+        assert!(!sends_typed_text(&to_pane(key(
+            ClientKeyCode::Char('a'),
+            0,
+            ClientKeyKind::Release
+        ))));
+        assert!(!sends_typed_text(&[ClientMessage::Detach]));
+        assert!(!sends_typed_text(&[]));
+    }
+}

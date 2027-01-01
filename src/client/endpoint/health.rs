@@ -31,9 +31,12 @@ impl EndpointHealth {
         }
     }
 
-    pub(super) fn received(&mut self, now: Instant) {
+    /// Returns how long an open probe waited for this sign of life.
+    pub(super) fn received(&mut self, now: Instant) -> Option<Duration> {
         self.last_received = Some(now);
-        self.ping_sent_at = None;
+        self.ping_sent_at
+            .take()
+            .map(|sent_at| now.saturating_duration_since(sent_at))
     }
 
     pub(super) fn ready(&mut self) {

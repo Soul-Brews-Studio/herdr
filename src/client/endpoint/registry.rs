@@ -188,7 +188,14 @@ impl EndpointRegistry {
             .filter(|connection| connection.generation == generation)
             .and_then(|connection| connection.health.as_mut())
         {
-            health.received(now);
+            if let Some(waited) = health.received(now) {
+                crate::slow_log::note(
+                    "machine.probe",
+                    &endpoint_id.storage_key(),
+                    waited,
+                    crate::slow_log::PROBE_LIMIT,
+                );
+            }
         }
     }
 
