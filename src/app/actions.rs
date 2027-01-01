@@ -1179,7 +1179,30 @@ fn url_span_at_column(cells: &[TextCell], clicked_idx: usize) -> Option<CellSpan
             || starts_with_chars(&cells[start..], "https://")
         {
             let mut end = start;
+            // A closing bracket without its opening one inside the URL belongs to the text
+            // around it, also when more text follows without a space: "(https://…)next".
+            let mut open_brackets = Vec::new();
             while end + 1 < cells.len() && !cells[end + 1].ch.is_whitespace() {
+                // Thai and Chinese put no space after a link: "…/pull/40ครับ". After a letter,
+                // a digit or a closing bracket such text is not part of it; after a slash it is.
+                let (last, next) = (cells[end].ch, cells[end + 1].ch);
+                if !next.is_ascii()
+                    && (last.is_ascii_alphanumeric() || matches!(last, ')' | ']' | '}'))
+                {
+                    break;
+                }
+                match next {
+                    '(' => open_brackets.push(')'),
+                    '[' => open_brackets.push(']'),
+                    '{' => open_brackets.push('}'),
+                    close @ (')' | ']' | '}') => {
+                        match open_brackets.iter().rposition(|c| *c == close) {
+                            Some(index) => open_brackets.truncate(index),
+                            None => break,
+                        }
+                    }
+                    _ => {}
+                }
                 end += 1;
             }
             if clicked_idx >= start && clicked_idx <= end {
@@ -2580,6 +2603,27 @@ mod tests {
         assert_eq!(
             selected_url("[docs](https://example.com/docs),", "example"),
             Some("https://example.com/docs")
+        );
+        assert_eq!(
+            selected_url("(https://example.com/pull/41)ครับ", "example"),
+            Some("https://example.com/pull/41")
+        );
+        assert_eq!(
+            selected_url("https://example.com/pull/40ครับ", "example"),
+            Some("https://example.com/pull/40")
+        );
+        assert_eq!(
+            selected_url("https://th.example.org/wiki/แมว", "example"),
+            Some("https://th.example.org/wiki/แมว")
+        );
+        assert_eq!(selected_url("https://example.com/pull/40ครับ", "ครับ"), None);
+        assert_eq!(
+            selected_url("(see https://example.com/a_(b))next", "example"),
+            Some("https://example.com/a_(b)")
+        );
+        assert_eq!(
+            selected_url("(https://example.com/1)(https://example.com/2)", "com/2"),
+            Some("https://example.com/2")
         );
         assert_eq!(
             selected_url("[docs](https://example.com/docs)", "docs"),
