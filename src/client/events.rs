@@ -39,3 +39,30 @@ pub(super) enum ClientLoopEvent {
     },
     Timer,
 }
+
+impl ClientLoopEvent {
+    pub(super) fn name(&self) -> &'static str {
+        match self {
+            #[cfg(unix)]
+            Self::StdinInput(_) => "input",
+            #[cfg(unix)]
+            Self::PixelMouse(..) => "mouse",
+            #[cfg(unix)]
+            Self::DirectGraphicsResponse(_) => "graphics_response",
+            #[cfg(windows)]
+            Self::StdinEvents(_) => "input",
+            #[cfg(windows)]
+            Self::NotificationActivated(_) => "notification",
+            Self::Resize(..) => "resize",
+            Self::TerminalUnavailable(_) => "terminal_unavailable",
+            Self::ServerMessage { .. } => "server_message",
+            Self::ServerDisconnected { .. } => "server_disconnected",
+            Self::EndpointSupervisor(_) => "machine_connection",
+            Self::EndpointCatalog(_) => "machine_list",
+            Self::MachineFolds(_) | Self::GroupFolds(_) => "folds",
+            Self::HostPower(_) => "host_power",
+            Self::ActivateEndpoint { .. } => "switch_machine",
+            Self::Timer => "timer",
+        }
+    }
+}

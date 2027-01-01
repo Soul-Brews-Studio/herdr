@@ -52,6 +52,7 @@ mod render_signal;
 mod selection;
 mod server;
 mod session;
+mod slow_log;
 mod sound;
 mod terminal;
 mod terminal_effects;

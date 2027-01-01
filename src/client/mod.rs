@@ -670,6 +670,7 @@ async fn run_client_loop(
     let mut next_surface_serial = 1_u64;
     let mut pending_activation: Option<endpoint::PendingEndpointActivation> = None;
     let mut scheduled_activation = None;
+    let mut key_sent_at: Option<std::time::Instant> = None;
     let mut pending_catalog: Option<Result<Vec<endpoint::SavedSshEndpoint>, String>> = None;
     if state.shell.is_some() && !is_remote_client && state.attach_escape.is_none() {
         catalog_reload::watch_profiles(event_tx.clone(), should_quit.clone());
@@ -860,6 +861,8 @@ async fn run_client_loop(
             }
         };
         let now = std::time::Instant::now();
+        crate::slow_log::woke("client.overslept", Some(timer_deadline), now);
+        let _turn = crate::slow_log::Turn::start("client.loop", event.name());
         if let Some(shell) = state.shell.as_mut() {
             shell.tick_popup_pending(now);
         }
@@ -983,6 +986,9 @@ async fn run_client_loop(
                             .flatten();
                         (outcome, frame)
                     };
+                    if key_sent_at.is_none() && shell::sends_typed_text(&outcome.requests) {
+                        key_sent_at = Some(now);
+                    }
                     if finish_client_shell_input(
                         &mut state,
                         outcome,
@@ -1509,6 +1515,21 @@ async fn run_client_loop(
                 }
                 write_stream.received(&endpoint_id, generation, now);
                 supervisors.received(&endpoint_id, generation);
+                if write_stream.active_id() == &endpoint_id
+                    && matches!(
+                        message.as_ref(),
+                        ServerMessage::PaneSurface(_) | ServerMessage::PaneSurfacePatch(_)
+                    )
+                {
+                    if let Some(sent_at) = key_sent_at.take() {
+                        crate::slow_log::note(
+                            "client.key_answer",
+                            &endpoint_id.storage_key(),
+                            now.saturating_duration_since(sent_at),
+                            crate::slow_log::KEY_LIMIT,
+                        );
+                    }
+                }
                 // Retirements belong to the exact live connection, even after deactivation.
                 // They must not be dropped with frozen/inactive presentation effects.
                 if matches!(

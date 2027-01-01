@@ -442,6 +442,8 @@ impl HeadlessServer {
                 break;
             }
 
+            let mut turn = crate::slow_log::Turn::start("server.loop", "");
+
             // Preserve the session before applying shutdown-time process exits.
             // On Linux, logind's delay lock stays held until the final session save.
             if self.host_shutdown_requested() {
@@ -480,6 +482,7 @@ impl HeadlessServer {
                 crate::render_prof::event("full_render_cause.metadata_expiry");
             }
 
+            turn.step("internal_events");
             // 3. Drain API requests.
             if self.drain_api_requests_with_shutdown_check() {
                 needs_render = true;
@@ -490,6 +493,7 @@ impl HeadlessServer {
                 continue;
             }
 
+            turn.step("api_requests");
             self.app.sync_focus_events();
             self.app.sync_session_save_schedule();
 
@@ -506,6 +510,7 @@ impl HeadlessServer {
                 continue;
             }
 
+            turn.step("client_events");
             // 6. Handle scheduled tasks.
             let now = Instant::now();
             if self.handle_scheduled_tasks_headless(now, needs_render) {
@@ -515,6 +520,7 @@ impl HeadlessServer {
                 crate::render_prof::event("full_render_cause.scheduled_tasks");
             }
 
+            turn.step("scheduled_tasks");
             self.poll_pending_alt_screen_reads(now);
             if self.process_deferred_alt_screen_reads() {
                 needs_render = true;
@@ -540,6 +546,7 @@ impl HeadlessServer {
             self.stream_host_mouse_capture_mode();
             self.stream_direct_terminal_keyboard_mode();
 
+            turn.step("other");
             // 7. Render virtually and stream frames. Hidden-only PTY work keeps a
             // bounded classification cadence without delaying presentation work
             // that joins the same coalesced request.
@@ -596,6 +603,7 @@ impl HeadlessServer {
                     crate::render_prof::event("full_render.invoke");
                     self.render_and_stream();
                 }
+                turn.step("render");
                 self.app.record_render_attempt(now, !hidden_only);
                 if interactive_due {
                     self.record_interactive_render(now);
@@ -607,6 +615,7 @@ impl HeadlessServer {
             }
 
             // 8. Wait for next event.
+            drop(turn);
             let next_deadline = self
                 .app
                 .next_headless_loop_deadline_with_git_refresh(
@@ -641,6 +650,7 @@ impl HeadlessServer {
                     _ = self.app.render_notify.notified() => LoopEvent::RenderRequested,
                 }
             };
+            crate::slow_log::woke("server.overslept", next_deadline, Instant::now());
 
             if self.should_quit.load(Ordering::Acquire) || self.host_shutdown_requested() {
                 match event {

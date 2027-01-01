@@ -204,6 +204,8 @@ pub(crate) struct GhosttyPaneCore {
     #[cfg(test)]
     pub dirty_collection_hook: Option<Box<dyn FnOnce() + Send>>,
     pub terminal: crate::ghostty::Terminal,
+    /// When the pane was opened, until its program has written something.
+    awaiting_output_since: Option<std::time::Instant>,
     synchronized_output_epoch: u64,
     #[cfg(windows)]
     recent_fallback: windows_recent_fallback::Cache,
@@ -1262,6 +1264,7 @@ impl GhosttyPaneTerminal {
                 #[cfg(test)]
                 dirty_collection_hook: None,
                 terminal,
+                awaiting_output_since: Some(std::time::Instant::now()),
                 synchronized_output_epoch: 0,
                 #[cfg(windows)]
                 recent_fallback: windows_recent_fallback::Cache::default(),
@@ -1448,6 +1451,14 @@ impl GhosttyPaneTerminal {
                 program_status_reports: Vec::new(),
             };
         };
+        if let Some(since) = core.awaiting_output_since.take() {
+            crate::slow_log::note(
+                "pane.first_output",
+                &format!("pane {}", pane_id.raw()),
+                since.elapsed(),
+                crate::slow_log::FIRST_OUTPUT_LIMIT,
+            );
+        }
 
         let _ = core.terminal.take_pwd_changes();
         // Restored history may have exercised terminal callbacks before this live PTY write.
