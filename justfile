@@ -260,3 +260,8 @@ release $version $preview:
 # Print default config
 default-config:
     cargo run --release --locked -- --default-config
+
+# Calendar version of the Soul Brews build: preview, or `just calver --apply` to write SB_VERSION and stop
+[unix]
+calver *args:
+    {{python}} scripts/sb_calver.py {{args}}
