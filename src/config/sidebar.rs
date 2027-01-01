@@ -97,11 +97,19 @@ impl<'de> Deserialize<'de> for SidebarTokenColor {
     }
 }
 
+/// How a token is joined to the one after it, where the default is a dot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SidebarTokenJoin {
+    #[serde(rename = " ")]
+    Space,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SidebarTokenStyle {
     pub fg: Option<SidebarTokenColor>,
     pub bold: Option<bool>,
     pub dim: Option<bool>,
+    pub join: Option<SidebarTokenJoin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,6 +189,8 @@ struct RawStyledSidebarToken {
     #[serde(default)]
     dim: Option<bool>,
     #[serde(default)]
+    join: Option<SidebarTokenJoin>,
+    #[serde(default)]
     rules: Vec<SidebarTokenRule>,
 }
 
@@ -210,6 +220,7 @@ impl RawSidebarToken {
                         fg: token.fg,
                         bold: token.bold,
                         dim: token.dim,
+                        join: token.join,
                     }),
                     token.rules,
                 ))
@@ -261,6 +272,9 @@ where
     }
     if let Some(dim) = style.dim {
         map.serialize_entry("dim", &dim)?;
+    }
+    if let Some(join) = style.join {
+        map.serialize_entry("join", &join)?;
     }
     if !rules.is_empty() {
         map.serialize_entry("rules", rules)?;
@@ -667,6 +681,7 @@ rows = [[{ token = "$status", rules = [{ contains = "error", bold = true }] }]]
             r##"{ token = "workspace", fg = "red" }"##,
             r##"{ token = "workspace", fg = "#abcd" }"##,
             r##"{ token = "workspace", underline = true }"##,
+            r##"{ token = "workspace", join = "-" }"##,
         ] {
             let input = format!("[ui.sidebar.agents]\nrows = [[{entry}]]\n");
             assert!(

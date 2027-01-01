@@ -178,7 +178,8 @@ pub(crate) fn space_rows(
 }
 
 pub(crate) fn separator(previous: &ResolvedToken, current: &ResolvedToken) -> &'static str {
-    if matches!(previous.kind, ResolvedTokenKind::StateIcon)
+    if previous.style.join == Some(crate::config::SidebarTokenJoin::Space)
+        || matches!(previous.kind, ResolvedTokenKind::StateIcon)
         || matches!(current.kind, ResolvedTokenKind::GitStatus { .. })
     {
         " "
@@ -397,6 +398,23 @@ rows = [[{ token = "$load", rules = [{ lt = 50, hide = true }] }], ["workspace"]
             let rows = agent_rows(&config, context(&entry), "working");
             assert_eq!(rows[0][0].kind, ResolvedTokenKind::Agent("pi".into()));
         }
+    }
+
+    #[test]
+    fn join_replaces_the_dot_after_its_own_token_only() {
+        let input = r##"
+rows = [["workspace", { token = "$n", join = " ", rules = [{ equals = "1", bold = true }] }, "agent"]]
+"##;
+        let config: AgentsSidebarConfig = toml::from_str(input).unwrap();
+        let config: AgentsSidebarConfig =
+            toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+        let mut entry = entry();
+        entry.tokens.insert("n".into(), "1".into());
+
+        let rows = agent_rows(&config, context(&entry), "working");
+
+        assert_eq!(separator(&rows[0][0], &rows[0][1]), " · ");
+        assert_eq!(separator(&rows[0][1], &rows[0][2]), " ");
     }
 
     #[test]
