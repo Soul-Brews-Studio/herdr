@@ -1,5 +1,5 @@
 id = "claude"
-version = "2026.12.31.1"
+version = "2026.12.31.2"
 min_engine_version = 2
 updated_at = "2026-12-31T00:00:00Z"
 aliases = ["claude-code"]
@@ -20,8 +20,39 @@ priority = 970
 region = "bottom_non_empty_lines(12)"
 visible_working = true
 any = [
-  { line_regex = ['^\s*[⏸⏵].*esc to interrupt(?:\s|·|$)'] },
-  { line_regex = ['^\s*[\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}]\s+\S.*…(?:\s+\(\d+[smh](?:\s|·)|\s*$)'] },
+  # The footer. Only the last one: an answer may quote the footer of another pane.
+  { regex = ['(?m)^[ \t]*[⏸⏵][^\n]*esc to interrupt(?:[ \t·][^\n]*)?(?:\n(?:[^\S\n][^\n]*)?)*\z'] },
+  # The activity row, "✢ Warping… (12s · ↓ 1k tokens)". It starts at column zero, an indented one
+  # is quoted. What stands behind a column line belongs to a pane docked beside the conversation
+  # (#6012), unless the time follows. With something newer of the conversation below it, it is an
+  # old one (#4819), and with a permission prompt below it the prompt counts.
+  { regex = ['(?m)^[\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][ \t]+\S(?:[^\n│┃]*…(?:[^\S\n]*$|[^\S\n]+(?:[│┃][^\n]*|(?:still )?thinking[^\S\n]*|\((?:(?:still )?thinking|(?:[^\n()│┃]*·[^\S\n]*)?\d+[smh])[^\n]*)$)|[^\n]*…[^\S\n]+\(\d+[smh][^\n]*$)(?:\n(?:[^\n✻⏺●∷][^\n]*)?)*\z'], not = [
+    { contains = ["do you want to proceed?"] },
+    { contains = ["esc to cancel"] },
+    { contains = ["tab to amend"] },
+  ] },
+]
+
+[[rules]]
+id = "live_turn_working_above_field"
+state = "working"
+priority = 968
+region = "whole_recent"
+visible_working = true
+# The same row, further up than twelve lines: a long draft, a status line of several rows, an
+# open list, a panel of agents or wrapped tips can push it there. It counts when only indented
+# or empty rows stand between it and the text field, and the field itself is there: its border,
+# which may hold a name or "↑ 4 more", and then the prompt marker. Below the field nothing else
+# may start at column zero, or it is what an earlier Claude Code left behind in this terminal.
+any = [
+  # In a narrow pane a long name breaks anywhere, and goes on at column zero.
+  { regex = ['(?m)^[\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][ \t]*[^\n…│┃]*(?:\n[^\s❯⏺●∷⎿─\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][^\n…│┃]*){0,8}…(?:[^\S\n]*$|[^\S\n]+(?:[│┃][^\n]*|(?:still )?thinking[^\S\n]*|\((?:(?:still )?thinking|(?:[^\n()│┃]*·[^\S\n]*)?\d+[smh])[^\n]*)$)(?:\n(?:[^\S\n][^\n]*)?)*\n(?:─{3,} ↑ \d+ more [^\n]*|(?:─{3,}[^\n]*|[^\n]* ─)[^\S\n]*\n[❯!][^\n]*)(?:\n(?:[ \t\x{00A0}─][^\n]*)?)*\z'] },
+  # "✻ API error · retrying in 4s · attempt 3/10", "✽ Running the tests... (6s · ↓ 88 tokens)"
+  { regex = ['(?m)^[\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][ \t]+\S[^\n│┃]*[ \t](?:\(\d+[smh][ \t]·|·[ \t]+(?:retrying|will retry in|next try in)[ \t,])[^\n]*$(?:\n(?:[^\S\n][^\n]*)?)*\n(?:─{3,} ↑ \d+ more [^\n]*|(?:─{3,}[^\n]*|[^\n]* ─)[^\S\n]*\n[❯!][^\n]*)(?:\n(?:[ \t\x{00A0}─][^\n]*)?)*\z'] },
+]
+not = [
+  # a finished turn, with a notice below it that ends with "…", or the heading of a shown thought
+  { regex = ['(?m)^[\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][ \t]+(?:\S+ for \d+[smhd](?: \d+[smhd])*(?:[ \t]+[·(]|[ \t]{2}|[ \t]*$)[^\n]*|Thinking…[^\S\n]*$)(?:\n[^\s❯⏺●∷⎿─\x{002A}\x{00B7}\x{2722}\x{2733}\x{2736}\x{273B}\x{273D}][^\n]*)*(?:\n(?:[^\S\n][^\n]*)?)*\n(?:─{3,} ↑ \d+ more [^\n]*|(?:─{3,}[^\n]*|[^\n]* ─)[^\S\n]*\n[❯!][^\n]*)(?:\n(?:[ \t\x{00A0}─][^\n]*)?)*\z'] },
 ]
 
 [[rules]]
